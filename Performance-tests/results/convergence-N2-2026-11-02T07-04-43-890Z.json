@@ -1,0 +1,146 @@
+{
+  "test": "crdt-convergence",
+  "targetUrl": "http://localhost:4000",
+  "environment": {
+    "date": "2026-11-02T07:04:43.888Z",
+    "nodeVersion": "v24.21.0",
+    "os": "Windows_NT 10.0.26200 (x64)",
+    "cpuModel": "12th Gen Intel(R) Core(TM) i7-12650H",
+    "cpuCount": 16,
+    "totalRamGB": 15.68,
+    "gitCommit": "4584816f38d7f4bb22a8b78ad153f5610ac00263",
+    "baseUrl": "http://localhost:4000",
+    "serverMode": "local, NODE_ENV=development (assumed)"
+  },
+  "parameters": {
+    "clients": 2,
+    "editsPerClient": 200,
+    "totalEditsPerRound": 400,
+    "rounds": 5,
+    "quietMs": 1500,
+    "maxDelayMs": 4
+  },
+  "results": {
+    "roundsRun": 5,
+    "roundsConverged": 5,
+    "roundsDiverged": 0,
+    "allConverged": true
+  },
+  "rounds": [
+    {
+      "roundIndex": 0,
+      "roomId": "perf-conv-1793603064173-r0",
+      "converged": true,
+      "totalEdits": 400,
+      "editDurationMs": 1659.468,
+      "finalLength": 1937,
+      "verifierHash": "995de19e8f",
+      "clientHashes": [
+        {
+          "id": 0,
+          "hash": "995de19e8f",
+          "length": 1937
+        },
+        {
+          "id": 1,
+          "hash": "995de19e8f",
+          "length": 1937
+        }
+      ],
+      "differingReplicas": [],
+      "replaySeedBase": 1000
+    },
+    {
+      "roundIndex": 1,
+      "roomId": "perf-conv-1793603067756-r1",
+      "converged": true,
+      "totalEdits": 400,
+      "editDurationMs": 1836.7115000000003,
+      "finalLength": 1932,
+      "verifierHash": "cf5c8fa1c2",
+      "clientHashes": [
+        {
+          "id": 0,
+          "hash": "cf5c8fa1c2",
+          "length": 1932
+        },
+        {
+          "id": 1,
+          "hash": "cf5c8fa1c2",
+          "length": 1932
+        }
+      ],
+      "differingReplicas": [],
+      "replaySeedBase": 1100
+    },
+    {
+      "roundIndex": 2,
+      "roomId": "perf-conv-1793603071484-r2",
+      "converged": true,
+      "totalEdits": 400,
+      "editDurationMs": 2137.3999999999996,
+      "finalLength": 1894,
+      "verifierHash": "a8fcb315a8",
+      "clientHashes": [
+        {
+          "id": 0,
+          "hash": "a8fcb315a8",
+          "length": 1894
+        },
+        {
+          "id": 1,
+          "hash": "a8fcb315a8",
+          "length": 1894
+        }
+      ],
+      "differingReplicas": [],
+      "replaySeedBase": 1200
+    },
+    {
+      "roundIndex": 3,
+      "roomId": "perf-conv-1793603075506-r3",
+      "converged": true,
+      "totalEdits": 400,
+      "editDurationMs": 1887.3204000000005,
+      "finalLength": 2014,
+      "verifierHash": "fb84ee7f31",
+      "clientHashes": [
+        {
+          "id": 0,
+          "hash": "fb84ee7f31",
+          "length": 2014
+        },
+        {
+          "id": 1,
+          "hash": "fb84ee7f31",
+          "length": 2014
+        }
+      ],
+      "differingReplicas": [],
+      "replaySeedBase": 1300
+    },
+    {
+      "roundIndex": 4,
+      "roomId": "perf-conv-1793603079766-r4",
+      "converged": true,
+      "totalEdits": 400,
+      "editDurationMs": 2170.5054999999993,
+      "finalLength": 1988,
+      "verifierHash": "f37a2bdc67",
+      "clientHashes": [
+        {
+          "id": 0,
+          "hash": "f37a2bdc67",
+          "length": 1988
+        },
+        {
+          "id": 1,
+          "hash": "f37a2bdc67",
+          "length": 1988
+        }
+      ],
+      "differingReplicas": [],
+      "replaySeedBase": 1400
+    }
+  ]
+}

@@ -1,0 +1,95 @@
+{
+  "test": "crdt-convergence",
+  "targetUrl": "http://localhost:4001",
+  "environment": {
+    "date": "2026-11-02T06:48:01.046Z",
+    "nodeVersion": "v24.21.0",
+    "os": "Windows_NT 10.0.26200 (x64)",
+    "cpuModel": "12th Gen Intel(R) Core(TM) i7-12650H",
+    "cpuCount": 16,
+    "totalRamGB": 15.68,
+    "gitCommit": "4584816f38d7f4bb22a8b78ad153f5610ac00263",
+    "baseUrl": "http://localhost:4001",
+    "serverMode": "local, NODE_ENV=development (assumed)"
+  },
+  "parameters": {
+    "clients": 5,
+    "editsPerClient": 100,
+    "totalEditsPerRound": 500,
+    "rounds": 1,
+    "quietMs": 1500,
+    "maxDelayMs": 4
+  },
+  "results": {
+    "roundsRun": 1,
+    "roundsConverged": 0,
+    "roundsDiverged": 1,
+    "allConverged": false
+  },
+  "rounds": [
+    {
+      "roundIndex": 0,
+      "roomId": "perf-conv-1793602079014-r0",
+      "converged": false,
+      "totalEdits": 500,
+      "editDurationMs": 377.19629999999995,
+      "finalLength": 2317,
+      "verifierHash": "1a64ad6abe",
+      "clientHashes": [
+        {
+          "id": 0,
+          "hash": "650cb80514",
+          "length": 1122
+        },
+        {
+          "id": 1,
+          "hash": "2d5d8577f9",
+          "length": 1046
+        },
+        {
+          "id": 2,
+          "hash": "c93c4ade1a",
+          "length": 632
+        },
+        {
+          "id": 3,
+          "hash": "9026c0c0c3",
+          "length": 891
+        },
+        {
+          "id": 4,
+          "hash": "3982ea190f",
+          "length": 1196
+        }
+      ],
+      "differingReplicas": [
+        {
+          "id": 0,
+          "hash": "650cb80514",
+          "length": 1122
+        },
+        {
+          "id": 1,
+          "hash": "2d5d8577f9",
+          "length": 1046
+        },
+        {
+          "id": 2,
+          "hash": "c93c4ade1a",
+          "length": 632
+        },
+        {
+          "id": 3,
+          "hash": "9026c0c0c3",
+          "length": 891
+        },
+        {
+          "id": 4,
+          "hash": "3982ea190f",
+          "length": 1196
+        }
+      ],
+      "replaySeedBase": 1000
+    }
+  ]
+}

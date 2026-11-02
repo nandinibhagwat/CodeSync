@@ -1,0 +1,207 @@
+{
+  "test": "sync-latency",
+  "targetUrl": "http://localhost:4000",
+  "environment": {
+    "date": "2026-11-02T07:12:30.205Z",
+    "nodeVersion": "v24.21.0",
+    "os": "Windows_NT 10.0.26200 (x64)",
+    "cpuModel": "12th Gen Intel(R) Core(TM) i7-12650H",
+    "cpuCount": 16,
+    "totalRamGB": 15.68,
+    "gitCommit": "4584816f38d7f4bb22a8b78ad153f5610ac00263",
+    "baseUrl": "http://localhost:4000",
+    "serverMode": "local, NODE_ENV=development (assumed)"
+  },
+  "measurementScope": "server relay latency: Node client -> Socket.IO -> Yjs apply on server -> relay -> Node client (excludes browser rendering and Monaco)",
+  "latencySources": [
+    "Client Yjs binary update encoding",
+    "JSON array serialization (Array.from(update)) over Socket.IO",
+    "WebSocket transport hop (client -> server)",
+    "Server Y.applyUpdate on in-memory room doc",
+    "Server relay fan-out across connected room sockets",
+    "WebSocket transport hop (server -> observer client)",
+    "Observer Socket.IO deserialization and Y.applyUpdate CRDT merge"
+  ],
+  "configurations": [
+    {
+      "clients": 2,
+      "summary": {
+        "medianP50": 1.03,
+        "medianP95": 1.55,
+        "medianP99": 2.05,
+        "totalLost": 0,
+        "p50Spread": [
+          0.95,
+          1.03,
+          1.04
+        ],
+        "p95Spread": [
+          1.45,
+          1.55,
+          1.62
+        ]
+      },
+      "runs": [
+        {
+          "runIndex": 0,
+          "numClients": 2,
+          "samplesPlanned": 500,
+          "samplesRecorded": 500,
+          "lost": 0,
+          "min": 0.62,
+          "p50": 1.03,
+          "p95": 1.45,
+          "p99": 2.05,
+          "max": 3.81,
+          "mean": 1.06
+        },
+        {
+          "runIndex": 1,
+          "numClients": 2,
+          "samplesPlanned": 500,
+          "samplesRecorded": 500,
+          "lost": 0,
+          "min": 0.62,
+          "p50": 1.04,
+          "p95": 1.55,
+          "p99": 1.93,
+          "max": 3.12,
+          "mean": 1.08
+        },
+        {
+          "runIndex": 2,
+          "numClients": 2,
+          "samplesPlanned": 500,
+          "samplesRecorded": 500,
+          "lost": 0,
+          "min": 0.47,
+          "p50": 0.95,
+          "p95": 1.62,
+          "p99": 2.24,
+          "max": 4.17,
+          "mean": 1.01
+        }
+      ]
+    },
+    {
+      "clients": 5,
+      "summary": {
+        "medianP50": 0.96,
+        "medianP95": 1.47,
+        "medianP99": 1.89,
+        "totalLost": 0,
+        "p50Spread": [
+          0.95,
+          0.96,
+          1.21
+        ],
+        "p95Spread": [
+          1.42,
+          1.47,
+          1.67
+        ]
+      },
+      "runs": [
+        {
+          "runIndex": 0,
+          "numClients": 5,
+          "samplesPlanned": 500,
+          "samplesRecorded": 500,
+          "lost": 0,
+          "min": 0.59,
+          "p50": 0.95,
+          "p95": 1.42,
+          "p99": 1.69,
+          "max": 2.49,
+          "mean": 0.98
+        },
+        {
+          "runIndex": 1,
+          "numClients": 5,
+          "samplesPlanned": 500,
+          "samplesRecorded": 500,
+          "lost": 0,
+          "min": 0.61,
+          "p50": 1.21,
+          "p95": 1.67,
+          "p99": 2.47,
+          "max": 3.29,
+          "mean": 1.22
+        },
+        {
+          "runIndex": 2,
+          "numClients": 5,
+          "samplesPlanned": 500,
+          "samplesRecorded": 500,
+          "lost": 0,
+          "min": 0.55,
+          "p50": 0.96,
+          "p95": 1.47,
+          "p99": 1.89,
+          "max": 2.54,
+          "mean": 1.01
+        }
+      ]
+    },
+    {
+      "clients": 10,
+      "summary": {
+        "medianP50": 0.92,
+        "medianP95": 1.51,
+        "medianP99": 1.75,
+        "totalLost": 0,
+        "p50Spread": [
+          0.92,
+          0.92,
+          0.94
+        ],
+        "p95Spread": [
+          1.39,
+          1.51,
+          1.76
+        ]
+      },
+      "runs": [
+        {
+          "runIndex": 0,
+          "numClients": 10,
+          "samplesPlanned": 500,
+          "samplesRecorded": 500,
+          "lost": 0,
+          "min": 0.56,
+          "p50": 0.94,
+          "p95": 1.51,
+          "p99": 1.75,
+          "max": 1.9,
+          "mean": 0.99
+        },
+        {
+          "runIndex": 1,
+          "numClients": 10,
+          "samplesPlanned": 500,
+          "samplesRecorded": 500,
+          "lost": 0,
+          "min": 0.52,
+          "p50": 0.92,
+          "p95": 1.39,
+          "p99": 1.71,
+          "max": 2.54,
+          "mean": 0.96
+        },
+        {
+          "runIndex": 2,
+          "numClients": 10,
+          "samplesPlanned": 500,
+          "samplesRecorded": 500,
+          "lost": 0,
+          "min": 0.3,
+          "p50": 0.92,
+          "p95": 1.76,
+          "p99": 2.13,
+          "max": 2.71,
+          "mean": 1.01
+        }
+      ]
+    }
+  ]
+}

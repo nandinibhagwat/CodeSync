@@ -1,0 +1,271 @@
+{
+  "test": "api-load",
+  "targetUrl": "http://localhost:4000",
+  "environment": {
+    "date": "2026-11-02T07:18:36.626Z",
+    "nodeVersion": "v24.21.0",
+    "os": "Windows_NT 10.0.26200 (x64)",
+    "cpuModel": "12th Gen Intel(R) Core(TM) i7-12650H",
+    "cpuCount": 16,
+    "totalRamGB": 15.68,
+    "gitCommit": "4584816f38d7f4bb22a8b78ad153f5610ac00263",
+    "baseUrl": "http://localhost:4000",
+    "serverMode": "local, NODE_ENV=development (assumed)"
+  },
+  "endpoint": "GET /api/room/:roomId",
+  "databaseDisclosure": "Local backend talks to MongoDB Atlas over the internet; read latency is dominated by Atlas round-trip.",
+  "configurations": [
+    {
+      "connections": 1,
+      "warmupSec": 5,
+      "durationSec": 30,
+      "isConfigValid": true,
+      "totalErrors": 0,
+      "summary": {
+        "medianP50": 247.8,
+        "medianP95": 386.75,
+        "medianP99": 631.61,
+        "medianRps": 3.73,
+        "p50Spread": [
+          241.11,
+          247.8,
+          257.18
+        ],
+        "p95Spread": [
+          377.97,
+          386.75,
+          685.77
+        ],
+        "rpsSpread": [
+          3.07,
+          3.73,
+          3.87
+        ]
+      },
+      "runs": [
+        {
+          "runIndex": 0,
+          "numConnections": 1,
+          "measuredDurationSec": 30,
+          "totalRequests": 92,
+          "statusCounts": {
+            "200": 92
+          },
+          "errorCount": 0,
+          "isValid": true,
+          "errorSamples": [],
+          "rps": 3.07,
+          "min": 197.41,
+          "p50": 257.18,
+          "p95": 685.77,
+          "p99": 1882.59,
+          "max": 1882.59
+        },
+        {
+          "runIndex": 1,
+          "numConnections": 1,
+          "measuredDurationSec": 30,
+          "totalRequests": 116,
+          "statusCounts": {
+            "200": 116
+          },
+          "errorCount": 0,
+          "isValid": true,
+          "errorSamples": [],
+          "rps": 3.87,
+          "min": 182.94,
+          "p50": 241.11,
+          "p95": 386.75,
+          "p99": 501.87,
+          "max": 513.55
+        },
+        {
+          "runIndex": 2,
+          "numConnections": 1,
+          "measuredDurationSec": 30.01,
+          "totalRequests": 112,
+          "statusCounts": {
+            "200": 112
+          },
+          "errorCount": 0,
+          "isValid": true,
+          "errorSamples": [],
+          "rps": 3.73,
+          "min": 198.48,
+          "p50": 247.8,
+          "p95": 377.97,
+          "p99": 631.61,
+          "max": 677.84
+        }
+      ]
+    },
+    {
+      "connections": 10,
+      "warmupSec": 5,
+      "durationSec": 30,
+      "isConfigValid": true,
+      "totalErrors": 0,
+      "summary": {
+        "medianP50": 284.82,
+        "medianP95": 811.91,
+        "medianP99": 992,
+        "medianRps": 25.36,
+        "p50Spread": [
+          270.11,
+          284.82,
+          290.74
+        ],
+        "p95Spread": [
+          689.66,
+          811.91,
+          828.82
+        ],
+        "rpsSpread": [
+          24.76,
+          25.36,
+          26.42
+        ]
+      },
+      "runs": [
+        {
+          "runIndex": 0,
+          "numConnections": 10,
+          "measuredDurationSec": 30,
+          "totalRequests": 761,
+          "statusCounts": {
+            "200": 761
+          },
+          "errorCount": 0,
+          "isValid": true,
+          "errorSamples": [],
+          "rps": 25.36,
+          "min": 185.02,
+          "p50": 284.82,
+          "p95": 828.82,
+          "p99": 992,
+          "max": 1180.72
+        },
+        {
+          "runIndex": 1,
+          "numConnections": 10,
+          "measuredDurationSec": 30.01,
+          "totalRequests": 743,
+          "statusCounts": {
+            "200": 743
+          },
+          "errorCount": 0,
+          "isValid": true,
+          "errorSamples": [],
+          "rps": 24.76,
+          "min": 179.61,
+          "p50": 290.74,
+          "p95": 811.91,
+          "p99": 1239.24,
+          "max": 1309.7
+        },
+        {
+          "runIndex": 2,
+          "numConnections": 10,
+          "measuredDurationSec": 30.01,
+          "totalRequests": 793,
+          "statusCounts": {
+            "200": 793
+          },
+          "errorCount": 0,
+          "isValid": true,
+          "errorSamples": [],
+          "rps": 26.42,
+          "min": 182.95,
+          "p50": 270.11,
+          "p95": 689.66,
+          "p99": 790.44,
+          "max": 1063.34
+        }
+      ]
+    },
+    {
+      "connections": 50,
+      "warmupSec": 5,
+      "durationSec": 30,
+      "isConfigValid": true,
+      "totalErrors": 0,
+      "summary": {
+        "medianP50": 1639.44,
+        "medianP95": 2362.99,
+        "medianP99": 3102.68,
+        "medianRps": 30.56,
+        "p50Spread": [
+          1594.83,
+          1639.44,
+          1815.72
+        ],
+        "p95Spread": [
+          2121.97,
+          2362.99,
+          3845.65
+        ],
+        "rpsSpread": [
+          30.32,
+          30.56,
+          32.02
+        ]
+      },
+      "runs": [
+        {
+          "runIndex": 0,
+          "numConnections": 50,
+          "measuredDurationSec": 30.01,
+          "totalRequests": 917,
+          "statusCounts": {
+            "200": 917
+          },
+          "errorCount": 0,
+          "isValid": true,
+          "errorSamples": [],
+          "rps": 30.56,
+          "min": 591.1,
+          "p50": 1815.72,
+          "p95": 2362.99,
+          "p99": 3102.68,
+          "max": 4064.9
+        },
+        {
+          "runIndex": 1,
+          "numConnections": 50,
+          "measuredDurationSec": 30.01,
+          "totalRequests": 961,
+          "statusCounts": {
+            "200": 961
+          },
+          "errorCount": 0,
+          "isValid": true,
+          "errorSamples": [],
+          "rps": 32.02,
+          "min": 287.27,
+          "p50": 1594.83,
+          "p95": 2121.97,
+          "p99": 2709.93,
+          "max": 3388.44
+        },
+        {
+          "runIndex": 2,
+          "numConnections": 50,
+          "measuredDurationSec": 30.01,
+          "totalRequests": 910,
+          "statusCounts": {
+            "200": 910
+          },
+          "errorCount": 0,
+          "isValid": true,
+          "errorSamples": [],
+          "rps": 30.32,
+          "min": 638.65,
+          "p50": 1639.44,
+          "p95": 3845.65,
+          "p99": 4371.26,
+          "max": 5412.61
+        }
+      ]
+    }
+  ]
+}
