@@ -1,5 +1,6 @@
+
 {
-  "name": "real-time-code-colab",
+  "name": "codesync",
   "version": "1.0.0",
   "type": "commonjs",
   "main": "index.js",
@@ -9,15 +10,15 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ArjunRai4/Real-time-CodeCollab.git"
+    "url": "git+https://github.com/nandinibhagwat/CodeSync.git"
   },
-  "author": "",
+  "author": "Nandini Bhagwat",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/ArjunRai4/Real-time-CodeCollab/issues"
+    "url": "https://github.com/nandinibhagwat/CodeSync/issues"
   },
-  "homepage": "https://github.com/ArjunRai4/Real-time-CodeCollab#readme",
-  "description": "",
+  "homepage": "https://github.com/nandinibhagwat/CodeSync#readme",
+  "description": "CodeSync is a real-time collaborative code editor built with React, Node.js, Express, Socket.IO, MongoDB and Yjs.",
   "dependencies": {
     "concurrently": "^9.2.0"
   }
