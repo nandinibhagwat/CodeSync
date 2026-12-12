@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/nandinibhagwat/CodeSync/actions/workflows/ci.yml/badge.svg)](https://github.com/nandinibhagwat/CodeSync/actions/workflows/ci.yml)
 
+Interview practice and pair programming usually need two tools: one for the code and one for the call. Simple shared editors also lose edits when two people type at once or a connection drops.
+
 CodeSync lets several people edit the same code at once while they talk over video. Edits merge without conflicts because the document is a CRDT ([Yjs](https://yjs.dev)), and they survive dropped connections.
 
 **Live app:** <https://code-sync-codesync2.vercel.app>
@@ -63,6 +65,52 @@ Socket.IO reconnects by itself. The editor is read-only until the room is joined
 - Database filters are sanitized, so query operators in a request are treated as plain values.
 - Failed sign-ins are limited by address and AI requests by account.
 - AI requests have a time limit, and provider errors become short messages without internal details.
+
+## Configuration
+
+Copy `.env.example` to `.env`. The example file explains each setting in more detail.
+
+| Variable | Purpose |
+| --- | --- |
+| `MONGO_URL` | MongoDB connection string |
+| `JWT_SECRET_KEY` | Signs sessions; the server does not start without it |
+| `ALLOWED_ORIGINS` | Comma-separated frontend addresses |
+| `NODE_ENV` | `production` marks the cookie secure, which needs HTTPS |
+| `PORT` | API port, `4000` by default |
+| `COHERE_API_KEY` | Optional; turns on the AI assistant |
+| `VITE_BACKEND_URL` | API address, built into the frontend |
+
+## API
+
+All routes are under `/api` and use the session cookie, except sign-up and sign-in.
+
+| Method and path | Purpose |
+| --- | --- |
+| `POST /user/signup`, `/user/login`, `/user/logout` | Account and session |
+| `GET /user/me` | Signed-in user |
+| `POST /room/create`, `/room/join`, `/room/leave` | Create, join or leave a room |
+| `POST /room/close` | Close a room (owner only) |
+| `GET /room/my-rooms`, `GET /room/{roomId}` | Your rooms; one room's details |
+| `POST /ai/chat` | Ask the AI assistant |
+| `GET /health` | Health check |
+
+| Socket.IO event | Direction | Purpose |
+| --- | --- | --- |
+| `join-room`, `leave-room` | To server | Enter or leave a room |
+| `room-users`, `room-error` | To browser | Who is present; why a request failed |
+| `yjs-join`, `yjs-init` | To server, then back | Ask for the document and receive it |
+| `yjs-update` | Both | One edit |
+| `offer`, `answer`, `ice-candidate` | Both | Call setup between two people in a room |
+
+## Project structure
+
+| Path | Contents |
+| --- | --- |
+| `backend/server.js` | Express app and Socket.IO events |
+| `backend/services/roomDoc.service.js` | The shared document of each room: loading, merging, saving |
+| `backend/controllers/`, `middleware/`, `models/` | HTTP handlers, authentication and rate limits, MongoDB schemas |
+| `frontend/src/` | React app; see its [README](frontend/README.md) |
+| `Performance-tests/` | Load, latency and convergence tests |
 
 ## Measured performance
 
@@ -212,3 +260,5 @@ docker compose up -d
 - Room documents live in the memory of one server process. Running several would need a shared Socket.IO adapter and one owner per document.
 - There is no TURN server for calls on restrictive networks.
 - Edits are saved with a two-second delay, so a hard crash can lose the last moments that no client still holds.
+
+See [SECURITY.md](SECURITY.md) to report a problem, and [CONTRIBUTING.md](CONTRIBUTING.md) to propose a change.
