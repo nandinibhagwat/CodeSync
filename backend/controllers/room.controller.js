@@ -7,6 +7,7 @@ const bcrypt = require("bcrypt");
 // This service must export flushAndDestroyRoomDoc().
 const {
   flushAndDestroyRoomDoc,
+  finishRoomClose,
 } = require("../services/roomDoc.service");
 
 // --------------------------------------------------
@@ -18,14 +19,14 @@ async function createRoom(req, res) {
     const { roomName, language, isPrivate, password } = req.body;
     const owner = req.user._id;
 
-    if (!roomName || !roomName.trim()) {
+    if (typeof roomName !== "string" || !roomName.trim()) {
       return res.status(400).json({
         success: false,
         message: "Room name is required",
       });
     }
 
-    if (isPrivate && !password) {
+    if (isPrivate && (typeof password !== "string" || !password)) {
       return res.status(400).json({
         success: false,
         message: "Password is required for private rooms",
@@ -81,7 +82,7 @@ async function joinRoom(req, res) {
     const { roomId, password } = req.body;
     const userId = req.user._id;
 
-    if (!roomId) {
+    if (typeof roomId !== "string" || !roomId) {
       return res.status(400).json({
         success: false,
         message: "Room ID is required",
@@ -98,7 +99,7 @@ async function joinRoom(req, res) {
     }
 
     if (room.isPrivate) {
-      if (!password) {
+      if (typeof password !== "string" || !password) {
         return res.status(401).json({
           success: false,
           message: "Password required for private room",
@@ -165,7 +166,7 @@ async function leaveRoom(req, res) {
     const { roomId } = req.body;
     const userId = req.user._id;
 
-    if (!roomId) {
+    if (typeof roomId !== "string" || !roomId) {
       return res.status(400).json({
         success: false,
         message: "Room ID is required",
@@ -347,7 +348,7 @@ async function closeRoom(req, res) {
     const { roomId } = req.body;
     const userId = req.user._id;
 
-    if (!roomId) {
+    if (typeof roomId !== "string" || !roomId) {
       return res.status(400).json({
         success: false,
         message: "Room ID is required",
@@ -380,6 +381,10 @@ async function closeRoom(req, res) {
 
     // Delete the room only after successful Yjs cleanup.
     await Room.deleteOne({ _id: room._id });
+    finishRoomClose(roomId);
+
+    // Tell everyone still connected and take them out of the room.
+    await req.app.get("disconnectRoom")(roomId, userId);
 
     return res.status(200).json({
       success: true,

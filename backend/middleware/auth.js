@@ -8,9 +8,11 @@ const auth = async (req, res, next) => {
             return res.status(401).json({ message: "Unauthorized-No token provided" });
         }
 
-        const decoded = jwt.verify(token, process.env.JWT_SECRET_KEY);
-        if (!decoded) {
-            return res.status(401).json({ message: "Unauthorized-Invalid token" });
+        let decoded;
+        try {
+            decoded = jwt.verify(token, process.env.JWT_SECRET_KEY);
+        } catch {
+            return res.status(401).json({ message: "Unauthorized-Invalid or expired token" });
         }
         const user = await User.findById(decoded.userId).select("-password");
         if (!user) {

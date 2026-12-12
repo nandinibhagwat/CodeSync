@@ -15,7 +15,7 @@ services:
       - PORT=4000
       - NODE_ENV=${NODE_ENV:-development}
       - MONGO_URL=${MONGO_URL:-mongodb://mongo:27017/codesync}
-      - JWT_SECRET_KEY=${JWT_SECRET_KEY:-default_docker_jwt_secret_key_change_in_prod}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env}
       - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3000,http://localhost:80,http://localhost}
       - COHERE_API_KEY=${COHERE_API_KEY:-}
     networks:

@@ -1,11 +1,12 @@
 const express=require("express");
 const { signup, login, logout } = require("../controllers/user.controller");
 const { auth } = require("../middleware/auth");
+const { authLimiter } = require("../middleware/rateLimit");
 const router=express.Router();
 
-router.post("/signup",signup);
+router.post("/signup",authLimiter,signup);
 
-router.post("/login",login);
+router.post("/login",authLimiter,login);
 
 router.post("/logout",logout);
 

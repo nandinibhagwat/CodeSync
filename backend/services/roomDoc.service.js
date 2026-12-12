@@ -23,6 +23,17 @@ const closingRooms = new Set();
 
 const SAVE_DEBOUNCE_MS = 2000;
 
+// Rooms saved before yjsState existed only have text. A fixed client ID makes the
+// seed identical every time, so loading it twice still merges to one copy.
+function seedFromText(code) {
+  const seed = new Y.Doc();
+  seed.clientID = 1;
+  seed.getText("code").insert(0, code);
+  const update = Y.encodeStateAsUpdate(seed);
+  seed.destroy();
+  return update;
+}
+
 // --------------------------------------------------
 // GET OR CREATE ROOM DOCUMENT
 // --------------------------------------------------
@@ -50,7 +61,7 @@ async function getOrCreateRoomDoc(roomId) {
     const doc = new Y.Doc();
 
     try {
-      const room = await Room.findOne({ roomId }).select("code");
+      const room = await Room.findOne({ roomId }).select("code yjsState");
 
       if (!room) {
         throw new Error("Room not found during Yjs initialization");
@@ -61,9 +72,13 @@ async function getOrCreateRoomDoc(roomId) {
         throw new Error("Room is closing");
       }
 
-      // Restore previously persisted code into the Yjs document.
-      if (typeof room.code === "string" && room.code.length > 0) {
-        doc.getText("code").insert(0, room.code);
+      // Restore the CRDT state, not just the text. Re-inserting plain text
+      // creates new operations, so a client that reconnects with its own copy
+      // of the document would end up with the code twice.
+      if (room.yjsState?.length) {
+        Y.applyUpdate(doc, new Uint8Array(room.yjsState));
+      } else if (room.code) {
+        Y.applyUpdate(doc, seedFromText(room.code));
       }
 
       roomDocs.set(roomId, doc);
@@ -110,10 +125,11 @@ async function persistRoomDoc(roomId) {
 
       // Take the latest document snapshot when this queued save runs.
       const code = doc.getText("code").toString();
+      const yjsState = Buffer.from(Y.encodeStateAsUpdate(doc));
 
       const room = await Room.findOneAndUpdate(
         { roomId },
-        { $set: { code } },
+        { $set: { code, yjsState } },
         { new: true }
       );
 
@@ -280,6 +296,11 @@ async function evictRoomDocIfEmpty(roomId, onlineUsersInRoom) {
 // CHECK ROOM CLOSURE STATUS
 // --------------------------------------------------
 
+// Call after the room is deleted: from then on the missing record blocks access.
+function finishRoomClose(roomId) {
+  closingRooms.delete(roomId);
+}
+
 function isRoomClosing(roomId) {
   return closingRooms.has(roomId);
 }
@@ -303,6 +324,7 @@ module.exports = {
   persistRoomDoc,
   scheduleSave,
   flushAndDestroyRoomDoc,
+  finishRoomClose,
   evictRoomDocIfEmpty,
   isRoomClosing,
 };

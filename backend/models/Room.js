@@ -32,6 +32,12 @@ const roomSchema=new mongoose.Schema({
       type: String,
       default: "",
     },
+    // Full Yjs document. `code` is the readable copy of the same content.
+    yjsState: {
+      type: Buffer,
+      default: null,
+      select: false,
+    },
     language: {
       type: String,
       enum: ["javascript", "python", "cpp", "java", "html", "css"],

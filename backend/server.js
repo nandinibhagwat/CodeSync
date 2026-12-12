@@ -34,6 +34,13 @@ const {
 dotenv.config();
 
 const app = express();
+
+// Render and similar hosts put one proxy in front of the app. Without this,
+// rate limits would treat all users as one address.
+if (process.env.NODE_ENV === "production") {
+    app.set("trust proxy", 1);
+}
+
 const PORT = process.env.PORT || 4000;
 
 // -------------------------------------------------------------
@@ -74,6 +81,12 @@ app.get("/api/health", (req, res) => {
 app.use("/api/user", userRoutes);
 app.use("/api/room", roomRoutes);
 app.use("/api/ai", aiRoutes);
+
+app.use((error, req, res, _next) => {
+    const status = error.status >= 400 && error.status < 500 ? error.status : 500;
+    if (status === 500) console.error("Request error:", error);
+    res.status(status).json({ message: status === 500 ? "Server error" : "Invalid request" });
+});
 
 // -------------------------------------------------------------
 // HTTP AND SOCKET.IO SERVER
@@ -177,6 +190,35 @@ async function hasRoomAccess(roomId, userId) {
 
 const onlineUsersInRoom = {};
 
+// Remove every socket from a room that its owner closed.
+async function disconnectRoom(roomId, ownerId) {
+    for (const socket of await io.in(roomId).fetchSockets()) {
+        if (socket.data.user._id !== String(ownerId)) {
+            socket.emit("room-error", {
+                message: "The owner closed this room.",
+            });
+        }
+        socket.leave(roomId);
+    }
+
+    delete onlineUsersInRoom[roomId];
+}
+
+app.set("disconnectRoom", disconnectRoom);
+
+// Call signaling may only go to one socket that shares a room with the sender.
+function findPeer(socket, peerId) {
+    const peer = typeof peerId === "string" ? io.sockets.sockets.get(peerId) : null;
+
+    if (!peer || peer === socket) return null;
+
+    const shareRoom = [...socket.rooms].some(
+        (roomId) => roomId !== socket.id && peer.rooms.has(roomId)
+    );
+
+    return shareRoom ? peer : null;
+}
+
 // -------------------------------------------------------------
 // SOCKET.IO CONNECTION
 // -------------------------------------------------------------
@@ -206,6 +248,9 @@ io.on("connection", (socket) => {
 
                 return;
             }
+
+            // The connection may have dropped during the database lookup.
+            if (!socket.connected) return;
 
             socket.join(roomId);
 
@@ -426,9 +471,11 @@ io.on("connection", (socket) => {
     socket.on("offer", (payload = {}) => {
         const { to, offer } = payload;
 
-        if (!to || !offer) return;
+        const peer = findPeer(socket, to);
 
-        io.to(to).emit("offer", {
+        if (!peer || !offer) return;
+
+        peer.emit("offer", {
             from: socket.id,
             offer,
         });
@@ -437,9 +484,11 @@ io.on("connection", (socket) => {
     socket.on("answer", (payload = {}) => {
         const { to, answer } = payload;
 
-        if (!to || !answer) return;
+        const peer = findPeer(socket, to);
 
-        io.to(to).emit("answer", {
+        if (!peer || !answer) return;
+
+        peer.emit("answer", {
             from: socket.id,
             answer,
         });
@@ -448,9 +497,11 @@ io.on("connection", (socket) => {
     socket.on("ice-candidate", (payload = {}) => {
         const { to, candidate } = payload;
 
-        if (!to || !candidate) return;
+        const peer = findPeer(socket, to);
 
-        io.to(to).emit("ice-candidate", {
+        if (!peer || !candidate) return;
+
+        peer.emit("ice-candidate", {
             from: socket.id,
             candidate,
         });
@@ -487,6 +538,10 @@ io.on("connection", (socket) => {
                 roomId,
                 onlineUsersInRoom
             );
+
+            if (!onlineUsersInRoom[roomId]?.length) {
+                delete onlineUsersInRoom[roomId];
+            }
         }
     });
 
@@ -556,20 +611,33 @@ async function shutdown(signal) {
     io.disconnectSockets();
 }
 
-process.on("SIGTERM", () => shutdown("SIGTERM"));
-process.on("SIGINT", () => shutdown("SIGINT"));
-
 // -------------------------------------------------------------
 // START SERVER
 // -------------------------------------------------------------
 
-server.listen(PORT, async () => {
-    console.log(`Server is running on PORT:${PORT}`);
-
-    try {
-        await connectDB();
-    } catch (error) {
-        console.error("MongoDB connection failed:", error);
-        process.exit(1);
+// Accept traffic only once the database is reachable.
+async function start(port = PORT) {
+    if (!process.env.JWT_SECRET_KEY) {
+        throw new Error("JWT_SECRET_KEY is not set");
     }
-});
+
+    await connectDB();
+    await new Promise((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(port, resolve);
+    });
+
+    console.log(`Server is running on PORT:${server.address().port}`);
+}
+
+if (require.main === module) {
+    process.on("SIGTERM", () => shutdown("SIGTERM"));
+    process.on("SIGINT", () => shutdown("SIGINT"));
+
+    start().catch((error) => {
+        console.error("Server failed to start:", error.message);
+        process.exit(1);
+    });
+}
+
+module.exports = { app, server, io, start };

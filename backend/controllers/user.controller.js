@@ -8,17 +8,20 @@ const generateToken=(userid)=>{
 }
 const isProd = process.env.NODE_ENV === "production";
 
-const cookieOptions = {
-    maxAge: 7 * 24 * 60 * 60 * 1000,
+const baseCookieOptions = {
     httpOnly: true,
     sameSite: isProd ? "None" : "Lax",
     secure: isProd,
 };
+const cookieOptions = { ...baseCookieOptions, maxAge: 7 * 24 * 60 * 60 * 1000 };
+
+const isText = (...values) => values.every((value) => typeof value === "string" && value.trim());
+const publicUser = (user) => ({ _id: user._id, username: user.username, email: user.email });
 async function signup(req,res) {
     try {
         const {email,username,password}=req.body;
 
-        if(!email || !username || !password){
+        if(!isText(email, username, password)){
             return res.status(400).json({ message: "All fields are required" });
         }
 
@@ -46,9 +49,13 @@ async function signup(req,res) {
 
         res.cookie("jwt", token, cookieOptions);
 
-        res.status(201).json({success:true,user:newUser});
+        res.status(201).json({success:true,user:publicUser(newUser)});
 
     } catch (error) {
+        // Two signups can pass the check above at once; the unique index decides.
+        if (error.code === 11000) {
+            return res.status(409).json({ message: "Email already exists" });
+        }
         console.error("Signup error:", error);
         res.status(500).json({ message: "Server error" });
     }
@@ -58,7 +65,7 @@ async function login(req,res){
     try {
         const {email,password}=req.body;
 
-        if (!email || !password) {
+        if (!isText(email, password)) {
             return res.status(400).json({ message: "Email and password are required" });
         }
 
@@ -76,19 +83,16 @@ async function login(req,res){
 
         res.cookie("jwt", token, cookieOptions);
 
-        res.status(200).json({success:true,user:{
-            _id:user._id,
-            username:user.username,
-            email:user.email,
-        }})
+        res.status(200).json({success:true,user:publicUser(user)})
     } catch (error) {
         console.log("Error in login controller",error);
-        return res.status(500).json({ message: "Server error", error: error.message });
+        return res.status(500).json({ message: "Server error" });
     }
 }
 
 async function logout(req,res){
-    res.clearCookie("jwt");
+    // Browsers only clear a cookie when the attributes match the ones it was set with.
+    res.clearCookie("jwt", baseCookieOptions);
     res.status(200).json({success:true,message:"Logout successful"})
 }
 
