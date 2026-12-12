@@ -130,7 +130,7 @@ async function persistRoomDoc(roomId) {
       const room = await Room.findOneAndUpdate(
         { roomId },
         { $set: { code, yjsState } },
-        { new: true }
+        { returnDocument: 'after' }
       );
 
       if (!room) {
