@@ -6,6 +6,7 @@ The React app: rooms, the shared Monaco editor, video calls and the AI sidebar. 
 npm ci
 npm run dev      # http://localhost:5173, expects the API on http://localhost:4000
 npm run lint
+npm test
 npm run build
 ```
 

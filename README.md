@@ -135,6 +135,8 @@ npm test
 
 The tests start the real server and connect real Socket.IO clients. They cover room access, joining and leaving, convergence, reconnecting, saving, call signaling, closing rooms, sessions and AI failures. They use the `codesync_test` database and clear it; set `TEST_MONGO_URL` to use another one.
 
+`npm test` in `frontend` checks that everyone in a room uses the same line endings, whichever system they are on.
+
 ---
 
 ## Docker Quickstart

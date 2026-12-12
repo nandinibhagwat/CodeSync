@@ -8,6 +8,7 @@ import React, {
 } from "react";
 
 import { MonacoBinding } from "y-monaco";
+import { loadWithLf } from "../lib/lineEndings";
 import PageLoader from "./PageLoader";
 
 const MonacoEditor = React.lazy(() =>
@@ -93,6 +94,8 @@ const CodeEditor = ({
 
     try {
       const ytext = ydoc.getText("code");
+
+      loadWithLf(ytext, model);
 
       binding = new MonacoBinding(
         ytext,
