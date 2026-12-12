@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
-import axios from 'axios';
 import PageLoader from '../components/PageLoader';
 import { Link } from 'react-router-dom';
 import JoinRoom from "../components/JoinRoom";

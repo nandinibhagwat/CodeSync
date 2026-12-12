@@ -1,6 +1,5 @@
 import React from 'react'
 import { useState } from "react";
-import axios from "axios";
 import { useNavigate, Link } from "react-router-dom";
 import PageLoader from '../components/PageLoader';
 import { useAuth } from '../context/AuthContext';

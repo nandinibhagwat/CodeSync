@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import axios from "axios";
 import { X, Send } from "lucide-react";
 import axiosInstance from "../lib/axios";
 
@@ -27,7 +26,7 @@ const AiSidebar = ({ onClose }) => {
     } catch (err) {
       setChat((prev) => [
         ...prev,
-        { role: "assistant", content: "⚠️ AI failed to respond." },
+        { role: "assistant", content: `⚠️ ${err.response?.data?.message || "The AI assistant could not be reached."}` },
       ]);
     } finally {
       setLoading(false);

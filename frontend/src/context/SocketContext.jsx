@@ -23,6 +23,8 @@ const useProvideSocket = () => {
   const socketRef = useRef(null);
 
   const [isReady, setIsReady] = useState(false);
+  // Stays true through a dropped connection, so the open room is kept.
+  const [hasConnected, setHasConnected] = useState(false);
   const [remoteStreams, setRemoteStreams] = useState({});
   const [hasLocalStream, setHasLocalStream] = useState(false);
 
@@ -37,26 +39,29 @@ const useProvideSocket = () => {
   // Local camera and microphone stream
   const localStream = useRef(null);
 
-  // Prevent multiple simultaneous offer attempts per peer
-  const makingOffers = useRef(new Set());
+  // Shared by callers that ask for the stream at the same time
+  const localStreamRequest = useRef(null);
+
+  // ICE candidates that arrived before the peer's description
+  const pendingCandidates = useRef({});
 
   // --------------------------------------------------
   // ATTACH LOCAL MEDIA TRACKS
   // --------------------------------------------------
 
-  const attachLocalTracks = (peer) => {
-    if (!localStream.current || !peer) return;
+  // Every connection has one audio and one video slot from the first offer on.
+  // Filling a slot needs no new offer, so the camera can be ready at any time.
+  const attachLocalTracks = async (peer) => {
+    if (!localStream.current) return;
 
-    localStream.current.getTracks().forEach((track) => {
-      // Check the current senders before adding a track.
-      const alreadyAdded = peer
-        .getSenders()
-        .some((sender) => sender.track === track);
+    const tracks = localStream.current.getTracks();
 
-      if (!alreadyAdded) {
-        peer.addTrack(track, localStream.current);
-      }
-    });
+    await Promise.all(
+      peer.getTransceivers().map(({ sender, receiver }) => {
+        const track = tracks.find((t) => t.kind === receiver.track.kind);
+        return track && sender.replaceTrack(track);
+      })
+    );
   };
 
   // --------------------------------------------------
@@ -66,7 +71,7 @@ const useProvideSocket = () => {
   const closePeer = (peerSocketId) => {
     const peer = peerConnections.current[peerSocketId];
 
-    makingOffers.current.delete(peerSocketId);
+    delete pendingCandidates.current[peerSocketId];
 
     if (!peer) return;
 
@@ -111,20 +116,24 @@ const useProvideSocket = () => {
       }
     };
 
-    // Receive remote media stream
-    peer.ontrack = (event) => {
-      const userId =
-        socketIdToUserId.current[peerSocketId] || peerSocketId;
+    // Receive remote media. A track unmutes when its first data arrives, so the
+    // tile keeps saying "Waiting" until the other person really sends something.
+    const remoteStream = new MediaStream();
 
-      const remoteStream =
-        event.streams[0] || new MediaStream([event.track]);
+    peer.ontrack = ({ track }) => {
+      remoteStream.addTrack(track);
 
-      console.log("Remote track received from:", userId);
+      track.onunmute = () => {
+        if (peerConnections.current[peerSocketId] !== peer) return;
 
-      setRemoteStreams((prev) => ({
-        ...prev,
-        [userId]: remoteStream,
-      }));
+        const userId =
+          socketIdToUserId.current[peerSocketId] || peerSocketId;
+
+        setRemoteStreams((prev) => ({
+          ...prev,
+          [userId]: remoteStream,
+        }));
+      };
     };
 
     // Monitor connection state
@@ -157,47 +166,48 @@ const useProvideSocket = () => {
   };
 
   // --------------------------------------------------
-  // INITIATE CALL TO EXISTING PEER
+  // CALL THE OTHER PEOPLE IN THE ROOM
   // --------------------------------------------------
 
-  const callPeer = async (peerSocketId) => {
-    const peer = createPeerConnection(peerSocketId);
+  // Only the side with the lower socket ID offers. If both did, one offer would
+  // have to be rolled back, after which Chromium may never gather candidates.
+  const connectToPeers = () => {
+    const ownId = socketRef.current?.id;
 
-    // Avoid duplicate or conflicting offer creation.
-    if (
-      makingOffers.current.has(peerSocketId) ||
-      peer.signalingState !== "stable"
-    ) {
-      return;
-    }
-
-    makingOffers.current.add(peerSocketId);
-
-    try {
-      attachLocalTracks(peer);
-
-      const offer = await peer.createOffer();
-
-      // Recheck signaling state before setting the offer.
-      if (peer.signalingState !== "stable") {
-        return;
+    Object.keys(socketIdToUserId.current).forEach((peerSocketId) => {
+      if (ownId < peerSocketId && !peerConnections.current[peerSocketId]) {
+        sendOffer(peerSocketId);
       }
+    });
+  };
 
-      await peer.setLocalDescription(offer);
+  const sendOffer = async (peerSocketId) => {
+    try {
+      const peer = createPeerConnection(peerSocketId);
+
+      peer.addTransceiver("audio");
+      peer.addTransceiver("video");
+      await attachLocalTracks(peer);
+
+      await peer.setLocalDescription();
 
       socketRef.current?.emit("offer", {
         to: peerSocketId,
         offer: peer.localDescription,
       });
-
-      console.log("Offer sent to:", peerSocketId);
     } catch (error) {
-      console.error(
-        "Error creating WebRTC offer:",
-        error
-      );
-    } finally {
-      makingOffers.current.delete(peerSocketId);
+      console.error("Error creating WebRTC offer:", error);
+    }
+  };
+
+  const applyRemoteDescription = async (peerSocketId, peer, description) => {
+    await peer.setRemoteDescription(description);
+
+    const candidates = pendingCandidates.current[peerSocketId] || [];
+    delete pendingCandidates.current[peerSocketId];
+
+    for (const candidate of candidates) {
+      await peer.addIceCandidate(candidate);
     }
   };
 
@@ -209,31 +219,20 @@ const useProvideSocket = () => {
     try {
       const peer = createPeerConnection(from);
 
-      if (peer.signalingState !== "stable") {
-        console.warn(
-          "Ignoring offer because peer is not in stable state:",
-          from,
-          peer.signalingState
-        );
-        return;
-      }
+      await applyRemoteDescription(from, peer, offer);
 
-      await peer.setRemoteDescription(
-        new RTCSessionDescription(offer)
-      );
+      // Answer as able to send, even if the camera is not ready yet.
+      peer.getTransceivers().forEach((transceiver) => {
+        transceiver.direction = "sendrecv";
+      });
+      await attachLocalTracks(peer);
 
-      attachLocalTracks(peer);
-
-      const answer = await peer.createAnswer();
-
-      await peer.setLocalDescription(answer);
+      await peer.setLocalDescription();
 
       socketRef.current?.emit("answer", {
         to: from,
         answer: peer.localDescription,
       });
-
-      console.log("Answer sent to:", from);
     } catch (error) {
       console.error(
         "Error handling incoming WebRTC offer:",
@@ -266,11 +265,7 @@ const useProvideSocket = () => {
         return;
       }
 
-      await peer.setRemoteDescription(
-        new RTCSessionDescription(answer)
-      );
-
-      console.log("Remote answer applied from:", from);
+      await applyRemoteDescription(from, peer, answer);
     } catch (error) {
       console.error(
         "Error handling WebRTC answer:",
@@ -287,11 +282,14 @@ const useProvideSocket = () => {
     try {
       const peer = peerConnections.current[from];
 
-      if (!peer || !candidate) return;
+      if (!candidate) return;
 
-      await peer.addIceCandidate(
-        new RTCIceCandidate(candidate)
-      );
+      if (!peer?.remoteDescription) {
+        (pendingCandidates.current[from] ??= []).push(candidate);
+        return;
+      }
+
+      await peer.addIceCandidate(candidate);
     } catch (error) {
       console.error(
         "Error adding ICE candidate:",
@@ -308,6 +306,7 @@ const useProvideSocket = () => {
     if (!user?._id) {
       socketRef.current = null;
       setIsReady(false);
+      setHasConnected(false);
       return;
     }
 
@@ -332,6 +331,7 @@ const useProvideSocket = () => {
     socket.on("connect", () => {
       console.log("Socket connected:", socket.id);
       setIsReady(true);
+      setHasConnected(true);
     });
 
     socket.on("disconnect", (reason) => {
@@ -350,8 +350,6 @@ const useProvideSocket = () => {
         map[u.socketId] = u._id;
       });
 
-      socketIdToUserId.current = map;
-
       const stillPresent = new Set(
         users.map((u) => u.socketId)
       );
@@ -363,16 +361,11 @@ const useProvideSocket = () => {
           }
         }
       );
-    });
 
-    // --------------------------------------------------
-    // CONNECT TO EXISTING PEERS
-    // --------------------------------------------------
+      // Replaced only now: closing a peer looks up its user in the old map.
+      socketIdToUserId.current = map;
 
-    socket.on("existing-peers", (peers) => {
-      peers.forEach((peer) => {
-        callPeer(peer.socketId);
-      });
+      connectToPeers();
     });
 
     // --------------------------------------------------
@@ -394,8 +387,6 @@ const useProvideSocket = () => {
         }
       );
 
-      makingOffers.current.clear();
-
       socket.disconnect();
 
       socketRef.current = null;
@@ -408,11 +399,7 @@ const useProvideSocket = () => {
   // START LOCAL CAMERA AND MICROPHONE
   // --------------------------------------------------
 
-  const startLocalStream = async () => {
-    if (localStream.current) {
-      return localStream.current;
-    }
-
+  const requestLocalStream = async () => {
     try {
       const stream =
         await navigator.mediaDevices.getUserMedia({
@@ -429,16 +416,23 @@ const useProvideSocket = () => {
 
       setHasLocalStream(true);
 
-      console.log(
-        "Local media stream started:",
-        stream.getTracks().map((track) => track.kind)
+      // Others may have joined while the permission prompt was open.
+      await Promise.all(
+        Object.values(peerConnections.current).map(attachLocalTracks)
       );
 
       return stream;
     } catch (error) {
       console.error("Media access error:", error);
+      // Allow another attempt, for example after permission is granted.
+      localStreamRequest.current = null;
       return null;
     }
+  };
+
+  const startLocalStream = () => {
+    localStreamRequest.current ??= requestLocalStream();
+    return localStreamRequest.current;
   };
 
   // --------------------------------------------------
@@ -452,6 +446,7 @@ const useProvideSocket = () => {
     hasLocalStream,
     startLocalStream,
     isReady,
+    hasConnected,
   };
 };
 
@@ -463,7 +458,7 @@ export const SocketProvider = ({ children }) => {
   const socketValue = useProvideSocket();
   const { user } = useAuth();
 
-  if (user && !socketValue.isReady) {
+  if (user && !socketValue.hasConnected) {
     return <PageLoader />;
   }
 

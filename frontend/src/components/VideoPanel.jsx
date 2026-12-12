@@ -7,20 +7,29 @@ import { useSocket } from "../context/SocketContext";
 const VideoBox = ({
   isCurrentUser,
   username,
-  localVideoRef,
+  localStream,
+  hasLocalStream,
   micOn,
   cameraOn,
   toggleMic,
   toggleCamera,
   remoteStream,
 }) => {
-  const remoteVideoRef = useRef(null);
+  const videoRef = useRef(null);
 
   useEffect(() => {
-    if (!isCurrentUser && remoteStream && remoteVideoRef.current) {
-      remoteVideoRef.current.srcObject = remoteStream;
-    }
-  }, [remoteStream, isCurrentUser]);
+    const video = videoRef.current;
+    const stream = isCurrentUser ? localStream.current : remoteStream;
+    if (!video || !stream) return;
+
+    video.srcObject = stream;
+
+    // A room opened from a link may not play sound before the first click.
+    const play = () => video.play().catch(() => {});
+    play();
+    document.addEventListener("pointerdown", play, { once: true });
+    return () => document.removeEventListener("pointerdown", play);
+  }, [isCurrentUser, localStream, hasLocalStream, remoteStream]);
 
   return (
     <div className="relative min-w-[150px] h-[100px] bg-black rounded-lg flex items-center justify-center text-white text-sm overflow-hidden">
@@ -30,7 +39,7 @@ const VideoBox = ({
 
       {isCurrentUser ? (
         <video
-          ref={localVideoRef}
+          ref={videoRef}
           autoPlay
           muted
           playsInline
@@ -38,7 +47,7 @@ const VideoBox = ({
         />
       ) : remoteStream ? (
         <video
-          ref={remoteVideoRef}
+          ref={videoRef}
           autoPlay
           playsInline
           className="w-full h-full object-cover rounded"
@@ -76,15 +85,8 @@ const VideoPanel = ({ participants = [] }) => {
   // *different* stream than the one actually being sent to peers.
   const { localStream, remoteStreams, hasLocalStream } = useSocket();
 
-  const localVideoRef = useRef(null);
   const [micOn, setMicOn] = useState(false);
   const [cameraOn, setCameraOn] = useState(false);
-
-  useEffect(() => {
-    if (hasLocalStream && localVideoRef.current) {
-      localVideoRef.current.srcObject = localStream.current;
-    }
-  }, [hasLocalStream, localStream]);
 
   const toggleMic = () => {
     if (!localStream.current) return;
@@ -112,7 +114,8 @@ const VideoPanel = ({ participants = [] }) => {
           key={p._id}
           isCurrentUser={p._id === user._id}
           username={p.username}
-          localVideoRef={localVideoRef}
+          localStream={localStream}
+          hasLocalStream={hasLocalStream}
           micOn={micOn}
           cameraOn={cameraOn}
           toggleMic={toggleMic}
