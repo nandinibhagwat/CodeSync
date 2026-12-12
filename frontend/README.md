@@ -1,12 +1,19 @@
-# React + Vite
+# CodeSync frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The React app: rooms, the shared Monaco editor, video calls and the AI sidebar. The [main README](../README.md) explains how the parts fit together.
 
-Currently, two official plugins are available:
+```bash
+npm ci
+npm run dev      # http://localhost:5173, expects the API on http://localhost:4000
+npm run lint
+npm run build
+```
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+Set `VITE_BACKEND_URL` to use an API at another address.
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+| Path | Contents |
+| --- | --- |
+| `src/context/SocketContext.jsx` | Socket connection and WebRTC calls |
+| `src/context/AuthContext.jsx` | Signed-in user |
+| `src/components/` | Editor, video tiles, participants, AI sidebar |
+| `src/pages/` | Sign-in, dashboard and room pages |
