@@ -264,3 +264,7 @@ docker compose up -d
 - Edits are saved with a two-second delay, so a hard crash can lose the last moments that no client still holds.
 
 See [SECURITY.md](SECURITY.md) to report a problem, and [CONTRIBUTING.md](CONTRIBUTING.md) to propose a change.
+
+## License
+
+[MIT](LICENSE)
