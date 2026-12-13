@@ -1,10 +1,7 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import PageLoader from "../components/PageLoader";
 import axiosInstance from "../lib/axios";
-
-const AuthContext=createContext();
-
-export const useAuth=()=>useContext(AuthContext);
+import { AuthContext } from "./useAuth";
 
 export function AuthProvider({children}){
     const [user,setUser]=useState(null);
