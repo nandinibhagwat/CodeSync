@@ -1,5 +1,5 @@
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import * as Y from "yjs";
 
@@ -9,8 +9,8 @@ import CodeEditor from "../components/CodeEditor";
 import AiSidebar from "../components/AiSidebar";
 import RoomSidebar from "../components/RoomSidebar";
 import { Bot } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
-import { useSocket } from "../context/SocketContext";
+import { useAuth } from "../context/useAuth";
+import { useSocket } from "../context/useSocket";
 import { toast } from "react-hot-toast";
 import VideoPanel from "../components/VideoPanel";
 
@@ -27,12 +27,7 @@ const RoomPage = () => {
   const [yjsSession, setYjsSession] = useState(null);
 
   const { user } = useAuth();
-  const { socket, startLocalStream } = useSocket();
-
-  // Keep the latest function without restarting the room effect
-  // whenever SocketContext rerenders.
-  const startLocalStreamRef = useRef(startLocalStream);
-  startLocalStreamRef.current = startLocalStream;
+  const { socket, call } = useSocket();
 
   // Each room-effect session owns a separate Y.Doc.
   // This is important because React StrictMode runs effect
@@ -261,37 +256,10 @@ const RoomPage = () => {
 
     roomDoc.on("update", handleLocalYjsUpdate);
 
-    // --------------------------------------------------
-    // CAMERA AND MICROPHONE INITIALIZATION
-    // --------------------------------------------------
+    // Asks for the camera and microphone. The room is joined
+    // without waiting for them, and works without them.
+    call.join();
 
-    // Media is optional. Permission or device errors must not
-    // prevent the user from joining the coding room.
-    const initializeMedia = async () => {
-      try {
-        if (typeof startLocalStreamRef.current !== "function") {
-          console.warn("Media initialization function unavailable.");
-          return;
-        }
-
-        const stream = await startLocalStreamRef.current();
-
-        if (!stream) {
-          console.warn(
-            "Camera/microphone unavailable. Joining without media."
-          );
-        }
-      } catch (error) {
-        console.warn(
-          "Camera/microphone setup failed. Joining without media:",
-          error
-        );
-      }
-    };
-
-    initializeMedia();
-
-    // Join immediately instead of waiting for media permissions.
     if (socket.connected) {
       requestRoomJoin();
     }
@@ -302,6 +270,9 @@ const RoomPage = () => {
 
     return () => {
       isActive = false;
+
+      // Ends the calls and turns the camera and microphone off.
+      call.leave();
 
       // Stop receiving document updates.
       roomDoc.off("update", handleLocalYjsUpdate);
@@ -337,7 +308,7 @@ const RoomPage = () => {
 
       console.log("Yjs room session cleaned up:", roomId);
     };
-  }, [socket, roomId, user?._id, user?.username]);
+  }, [socket, call, roomId, user?._id, user?.username]);
 
   // --------------------------------------------------
   // LOADING STATE

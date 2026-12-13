@@ -1,14 +1,13 @@
 // src/components/VideoPanel.jsx
 import React, { useEffect, useRef, useState } from "react";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { Mic, MicOff, Video, VideoOff } from "lucide-react";
-import { useSocket } from "../context/SocketContext";
+import { useSocket } from "../context/useSocket";
 
 const VideoBox = ({
   isCurrentUser,
   username,
   localStream,
-  hasLocalStream,
   micOn,
   cameraOn,
   toggleMic,
@@ -19,7 +18,7 @@ const VideoBox = ({
 
   useEffect(() => {
     const video = videoRef.current;
-    const stream = isCurrentUser ? localStream.current : remoteStream;
+    const stream = isCurrentUser ? localStream : remoteStream;
     if (!video || !stream) return;
 
     video.srcObject = stream;
@@ -29,7 +28,7 @@ const VideoBox = ({
     play();
     document.addEventListener("pointerdown", play, { once: true });
     return () => document.removeEventListener("pointerdown", play);
-  }, [isCurrentUser, localStream, hasLocalStream, remoteStream]);
+  }, [isCurrentUser, localStream, remoteStream]);
 
   return (
     <div className="relative min-w-[150px] h-[100px] bg-black rounded-lg flex items-center justify-center text-white text-sm overflow-hidden">
@@ -78,35 +77,31 @@ const VideoBox = ({
 
 const VideoPanel = ({ participants = [] }) => {
   const { user } = useAuth();
-  // Both the local preview and every peer connection share this exact
-  // stream object (set up once in RoomPage via startLocalStream()).
-  // Previously this component called getUserMedia() a second time on
-  // its own, so the mic/camera buttons here toggled tracks on a
-  // *different* stream than the one actually being sent to peers.
-  const { localStream, remoteStreams, hasLocalStream } = useSocket();
+  // The preview shows the same stream that is sent to the others, so the
+  // buttons below control what they really receive.
+  const { localStream, remoteStreams } = useSocket();
 
   const [micOn, setMicOn] = useState(false);
   const [cameraOn, setCameraOn] = useState(false);
 
   const toggleMic = () => {
-    if (!localStream.current) return;
+    if (!localStream) return;
     const enabled = !micOn;
-    localStream.current.getAudioTracks().forEach((track) => (track.enabled = enabled));
+    localStream.getAudioTracks().forEach((track) => (track.enabled = enabled));
     setMicOn(enabled);
   };
 
   const toggleCamera = () => {
-    if (!localStream.current) return;
+    if (!localStream) return;
     const enabled = !cameraOn;
-    localStream.current.getVideoTracks().forEach((track) => (track.enabled = enabled));
+    localStream.getVideoTracks().forEach((track) => (track.enabled = enabled));
     setCameraOn(enabled);
   };
 
   return (
     <div className="w-full bg-base-200 border-t border-base-300 p-2 flex gap-4 overflow-x-auto">
       {/* Deduplicate by _id so a user with two tabs still shows one tile.
-          Both sessions share the same camera — the stream that arrived last
-          is already the one stored in remoteStreams[userId]. */}
+          Both sessions share the same camera. */}
       {participants
         .filter((p, i, arr) => arr.findIndex((q) => q._id === p._id) === i)
         .map((p) => (
@@ -115,7 +110,6 @@ const VideoPanel = ({ participants = [] }) => {
           isCurrentUser={p._id === user._id}
           username={p.username}
           localStream={localStream}
-          hasLocalStream={hasLocalStream}
           micOn={micOn}
           cameraOn={cameraOn}
           toggleMic={toggleMic}
