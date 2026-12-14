@@ -53,7 +53,7 @@ The server stores the Yjs state as well as the plain text. Rebuilding a document
 
 ### Video calls
 
-The server only passes on the offer, answer and ICE candidates, and only between two sockets in the same room. For each pair, one fixed side makes the offer, and it reserves the audio and video slots up front. A camera can therefore become ready at any time without a second negotiation. Media flows directly between browsers in a mesh, with the camera and microphone off until the user turns them on. Leaving a room stops both, so the next room starts with them off again. There is a STUN server but no TURN server, so calls can fail on restrictive networks, and a mesh suits small groups.
+The server only passes on the offer, answer and ICE candidates, and only between two sockets in the same room. For each pair, one fixed side makes the offer, and it reserves the audio and video slots up front. A camera can therefore become ready at any time without a second negotiation. If the camera or the microphone is missing, blocked or in use by another program, the other one is used alone and the button of the missing one is disabled. Media flows directly between browsers in a mesh, with the camera and microphone off until the user turns them on. Leaving a room stops both, so the next room starts with them off again. There is a STUN server but no TURN server, so calls can fail on restrictive networks, and a mesh suits small groups.
 
 ### Connection loss
 
@@ -137,7 +137,7 @@ npm test
 
 The tests start the real server and connect real Socket.IO clients. They cover room access, joining and leaving, convergence, reconnecting, saving, call signaling, closing rooms, sessions and AI failures. They use the `codesync_test` database and clear it; set `TEST_MONGO_URL` to use another one.
 
-`npm test` in `frontend` checks that everyone in a room uses the same line endings, whichever system they are on. It also runs the call logic with stand-ins for the browser's camera and WebRTC: leaving a room, late or refused camera permission, interrupted calls and people with two tabs open.
+`npm test` in `frontend` checks that everyone in a room uses the same line endings, whichever system they are on. It also runs the call logic with stand-ins for the browser's camera and WebRTC: leaving a room, late or refused permission, a missing camera or microphone, interrupted calls and people with two tabs open.
 
 ---
 

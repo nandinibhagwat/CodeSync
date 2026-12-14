@@ -14,7 +14,8 @@ Set `VITE_BACKEND_URL` to use an API at another address.
 
 | Path | Contents |
 | --- | --- |
-| `src/context/SocketContext.jsx` | Socket connection and WebRTC calls |
+| `src/context/SocketContext.jsx` | Socket connection |
+| `src/lib/call.js` | Camera, microphone and WebRTC calls |
 | `src/context/AuthContext.jsx` | Signed-in user |
 | `src/components/` | Editor, video tiles, participants, AI sidebar |
 | `src/pages/` | Sign-in, dashboard and room pages |

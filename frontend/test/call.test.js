@@ -26,7 +26,7 @@ class FakeStream {
   }
 
   addTrack(track) {
-    this.tracks.push(track);
+    if (!this.tracks.includes(track)) this.tracks.push(track);
   }
 
   getTracks() {
@@ -97,10 +97,14 @@ class FakeConnection {
     this.onconnectionstatechange();
   }
 
-  receiveVideo() {
-    const track = new FakeTrack("video");
-    this.ontrack({ track });
-    track.onunmute();
+  // Both tracks exist from the start, but only those the other person really
+  // sends are unmuted.
+  receive(...kinds) {
+    ["audio", "video"].forEach((kind) => {
+      const track = new FakeTrack(kind);
+      this.ontrack({ track });
+      if (kinds.includes(kind)) track.onunmute();
+    });
   }
 
   sending() {
@@ -108,32 +112,52 @@ class FakeConnection {
   }
 }
 
-// Each call is one permission prompt, answered by the test.
+// Each call is one request for devices, answered by the test.
 let prompts;
+
+// What the browser says about each device before asking
+let permissions;
+
+const askedFor = () => prompts.map(({ devices }) => devices.join("+"));
+const kinds = (stream) => stream?.getTracks().map((track) => track.kind);
 
 beforeEach(() => {
   FakeConnection.all = [];
   prompts = [];
+  permissions = { microphone: "prompt", camera: "prompt" };
   globalThis.RTCPeerConnection = FakeConnection;
   globalThis.MediaStream = FakeStream;
   Object.defineProperty(globalThis, "navigator", {
     configurable: true,
     value: {
       mediaDevices: {
-        getUserMedia: () =>
+        getUserMedia: (constraints) =>
           new Promise((resolve, reject) => {
+            const devices = ["audio", "video"].filter((kind) => constraints[kind]);
+            const fail = async (name) => {
+              reject(Object.assign(new Error(name), { name }));
+              await tick();
+            };
+
             prompts.push({
-              refuse: () => reject(new Error("denied")),
+              devices,
+              fail,
+              refuse: () => fail("NotAllowedError"),
               allow: () => {
-                const stream = new FakeStream([
-                  new FakeTrack("audio"),
-                  new FakeTrack("video"),
-                ]);
+                const stream = new FakeStream(
+                  devices.map((kind) => new FakeTrack(kind))
+                );
                 resolve(stream);
                 return stream;
               },
             });
           }),
+      },
+      permissions: {
+        query: async ({ name }) => {
+          if (!permissions) throw new TypeError("not supported");
+          return { state: permissions[name] };
+        },
       },
     },
   });
@@ -186,7 +210,7 @@ async function callWith(person = { z: "bob" }) {
   const [connection] = FakeConnection.all;
   await room.receive("answer", { from: "z", answer: { type: "answer" } });
   connection.become("connected");
-  connection.receiveVideo();
+  connection.receive("audio", "video");
 
   return { ...room, connection, mine };
 }
@@ -236,16 +260,17 @@ test("leaving and joining again during the prompt does not ask twice", async () 
   assert.equal(stream.getTracks()[0].readyState, "live");
 });
 
-test("a refused camera does not stop the call, and the next room asks again", async () => {
+test("refusing both does not stop the call, and only the next room asks again", async () => {
   const { call, seen, receive, roomUsers, answers } = setUp();
   call.join();
-  prompts[0].refuse();
-  await tick();
+  permissions = { microphone: "denied", camera: "denied" };
+  await prompts[0].refuse();
+  assert.equal(prompts.length, 1);
 
   await roomUsers({ a: "bob" });
   await receive("offer", { from: "a", offer: { type: "offer" } });
   FakeConnection.all[0].become("connected");
-  FakeConnection.all[0].receiveVideo();
+  FakeConnection.all[0].receive("audio", "video");
 
   assert.equal(answers(), 1);
   assert.deepEqual(Object.keys(seen.remote), ["bob"]);
@@ -253,6 +278,142 @@ test("a refused camera does not stop the call, and the next room asks again", as
   call.leave();
   call.join();
   assert.equal(prompts.length, 2);
+});
+
+for (const [reason, name] of [
+  ["missing", "NotFoundError"],
+  ["in use by another program", "NotReadableError"],
+]) {
+  test(`with the camera ${reason}, the microphone is used alone`, async () => {
+    const { call, seen, roomUsers, offers } = setUp();
+    call.join();
+    await roomUsers({ z: "bob" });
+
+    await prompts[0].fail(name);
+    const stream = prompts[1].allow();
+    await tick();
+    await prompts[2].fail(name);
+
+    assert.deepEqual(askedFor(), ["audio+video", "audio", "video"]);
+    assert.deepEqual(kinds(seen.local), ["audio"]);
+    assert.equal(seen.local.getTracks()[0].enabled, false);
+    assert.deepEqual(FakeConnection.all[0].sending(), [stream.getTracks()[0], null]);
+    assert.equal(offers(), 1);
+
+    call.leave();
+    assert.equal(stream.getTracks()[0].readyState, "ended");
+  });
+}
+
+test("both are used when they work only one at a time", async () => {
+  const { call, seen } = setUp();
+  call.join();
+
+  await prompts[0].fail("AbortError");
+  prompts[1].allow();
+  await tick();
+  prompts[2].allow();
+  await tick();
+
+  assert.deepEqual(kinds(seen.local), ["audio", "video"]);
+});
+
+test("without a microphone, the camera is used alone", async () => {
+  const { call, seen } = setUp();
+  call.join();
+
+  await prompts[0].fail("NotFoundError");
+  await prompts[1].fail("NotFoundError");
+  prompts[2].allow();
+  await tick();
+
+  assert.deepEqual(kinds(seen.local), ["video"]);
+});
+
+test("blocking one device still asks for the other", async () => {
+  for (const [blocked, other, kind] of [
+    ["camera", "microphone", "audio"],
+    ["microphone", "camera", "video"],
+  ]) {
+    prompts = [];
+    permissions = { [blocked]: "denied", [other]: "prompt" };
+    const { call, seen } = setUp();
+    call.join();
+
+    await prompts[0].refuse();
+    prompts[1].allow();
+    await tick();
+
+    assert.deepEqual(askedFor(), ["audio+video", kind]);
+    assert.deepEqual(kinds(seen.local), [kind]);
+  }
+});
+
+test("a device that is allowed is used when the system withholds the other", async () => {
+  permissions = { microphone: "granted", camera: "prompt" };
+  const { call, seen } = setUp();
+  call.join();
+
+  await prompts[0].refuse();
+  prompts[1].allow();
+  await tick();
+
+  assert.deepEqual(askedFor(), ["audio+video", "audio"]);
+  assert.deepEqual(kinds(seen.local), ["audio"]);
+});
+
+test("closing the prompt is not answered with another one", async () => {
+  const { call } = setUp();
+  call.join();
+
+  await prompts[0].refuse();
+
+  assert.equal(prompts.length, 1);
+});
+
+test("after a refusal, a browser that hides permissions does not ask again", async (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  permissions = null;
+  const { call, seen } = setUp();
+  call.join();
+
+  await prompts[0].refuse();
+
+  assert.equal(prompts.length, 1);
+  assert.equal(seen.local, null);
+  assert.equal(warn.mock.calls[0].arguments[1].name, "NotAllowedError");
+});
+
+test("leaving between two requests asks for nothing more", async () => {
+  const { call, seen } = setUp();
+  call.join();
+  await prompts[0].fail("NotFoundError");
+  call.leave();
+
+  const stream = prompts[1].allow();
+  await tick();
+
+  assert.deepEqual(askedFor(), ["audio+video", "audio"]);
+  assert.equal(stream.getTracks()[0].readyState, "ended");
+  assert.equal(seen.local, null);
+
+  call.join();
+  assert.equal(askedFor().at(-1), "audio+video");
+});
+
+test("the stream of someone without a camera has no empty video track", async () => {
+  const { call, seen, receive, roomUsers } = setUp();
+  call.join();
+  await roomUsers({ z: "bob" });
+  await receive("answer", { from: "z", answer: { type: "answer" } });
+  const [connection] = FakeConnection.all;
+  connection.become("connected");
+
+  connection.receive();
+  assert.deepEqual(seen.remote, {});
+
+  connection.receive("audio");
+  assert.deepEqual(kinds(seen.remote.bob), ["audio"]);
 });
 
 test("a camera that is ready late is added to the running call", async () => {
@@ -296,13 +457,13 @@ test("closing one of two tabs keeps the video of the other", async () => {
   const second = FakeConnection.all[1];
   await receive("answer", { from: "zz", answer: { type: "answer" } });
   second.become("connected");
-  second.receiveVideo();
+  second.receive("audio", "video");
 
   await roomUsers({ z: "bob" });
 
   assert.equal(second.connectionState, "closed");
   assert.equal(connection.connectionState, "connected");
-  assert.equal(seen.remote.bob?.getTracks().length, 1);
+  assert.deepEqual(kinds(seen.remote.bob), ["audio", "video"]);
 
   await roomUsers({});
   assert.deepEqual(seen.remote, {});
