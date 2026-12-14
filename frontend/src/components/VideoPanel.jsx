@@ -4,6 +4,24 @@ import { useAuth } from "../context/useAuth";
 import { Mic, MicOff, Video, VideoOff } from "lucide-react";
 import { useSocket } from "../context/useSocket";
 
+const DeviceButton = ({ name, isOn, isAvailable, onClick, children }) => {
+  const label = isAvailable
+    ? `Turn ${name} ${isOn ? "off" : "on"}`
+    : `No ${name} available`;
+
+  return (
+    <button
+      onClick={onClick}
+      disabled={!isAvailable}
+      aria-label={label}
+      title={label}
+      className="bg-white text-black rounded p-1 text-xs enabled:hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+    >
+      {children}
+    </button>
+  );
+};
+
 const VideoBox = ({
   isCurrentUser,
   username,
@@ -57,18 +75,22 @@ const VideoBox = ({
 
       {isCurrentUser && (
         <div className="absolute bottom-1 right-1 flex gap-2">
-          <button
+          <DeviceButton
+            name="microphone"
+            isOn={micOn}
+            isAvailable={Boolean(localStream?.getAudioTracks().length)}
             onClick={toggleMic}
-            className="bg-white text-black rounded p-1 text-xs hover:bg-gray-100"
           >
             {micOn ? <Mic size={16} /> : <MicOff size={16} />}
-          </button>
-          <button
+          </DeviceButton>
+          <DeviceButton
+            name="camera"
+            isOn={cameraOn}
+            isAvailable={Boolean(localStream?.getVideoTracks().length)}
             onClick={toggleCamera}
-            className="bg-white text-black rounded p-1 text-xs hover:bg-gray-100"
           >
             {cameraOn ? <Video size={16} /> : <VideoOff size={16} />}
-          </button>
+          </DeviceButton>
         </div>
       )}
     </div>
@@ -85,14 +107,12 @@ const VideoPanel = ({ participants = [] }) => {
   const [cameraOn, setCameraOn] = useState(false);
 
   const toggleMic = () => {
-    if (!localStream) return;
     const enabled = !micOn;
     localStream.getAudioTracks().forEach((track) => (track.enabled = enabled));
     setMicOn(enabled);
   };
 
   const toggleCamera = () => {
-    if (!localStream) return;
     const enabled = !cameraOn;
     localStream.getVideoTracks().forEach((track) => (track.enabled = enabled));
     setCameraOn(enabled);

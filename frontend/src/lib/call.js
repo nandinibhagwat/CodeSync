@@ -6,8 +6,33 @@ const ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
 // takes the browser several seconds to give up on.
 export const MAX_RESTARTS = 5;
 
+const permissionState = async (name) => {
+  try {
+    return (await navigator.permissions.query({ name })).state;
+  } catch {
+    return "unknown";
+  }
+};
+
+// What to ask for separately after asking for both failed. Someone who has just
+// refused both is not asked again. A refusal leaves only a device that is
+// already allowed, or one that failed because the other is blocked.
+const devicesToRetry = async (error) => {
+  if (error.name !== "NotAllowedError") return ["audio", "video"];
+
+  const microphone = await permissionState("microphone");
+  const camera = await permissionState("camera");
+  const worthAsking = (device, other) =>
+    device === "granted" || (device !== "denied" && other === "denied");
+
+  return [
+    worthAsking(microphone, camera) && "audio",
+    worthAsking(camera, microphone) && "video",
+  ].filter(Boolean);
+};
+
 export function createCall(socket, { onLocalStream, onRemoteStreams }) {
-  // Socket ID -> { connection, stream, receiving, restarts }
+  // Socket ID -> { connection, stream, restarts }
   const peers = new Map();
 
   // Socket ID -> user ID, for everyone in the room
@@ -25,8 +50,11 @@ export function createCall(socket, { onLocalStream, onRemoteStreams }) {
   const publishStreams = () => {
     const streams = {};
 
-    peers.forEach(({ connection, stream, receiving }, peerId) => {
-      if (receiving && connection.connectionState === "connected") {
+    peers.forEach(({ connection, stream }, peerId) => {
+      if (
+        stream.getTracks().length &&
+        connection.connectionState === "connected"
+      ) {
         streams[members.get(peerId) ?? peerId] = stream;
       }
     });
@@ -67,7 +95,6 @@ export function createCall(socket, { onLocalStream, onRemoteStreams }) {
     const peer = {
       connection,
       stream: new MediaStream(),
-      receiving: false,
       restarts: 0,
     };
 
@@ -76,12 +103,12 @@ export function createCall(socket, { onLocalStream, onRemoteStreams }) {
     };
 
     // A track unmutes when its first data arrives, so the tile keeps saying
-    // "Waiting" until the other person really sends something.
+    // "Waiting" until the other person really sends something. It is also added
+    // only then: Chromium plays no sound from a stream that has a video track
+    // without a picture, so someone without a camera would not be heard.
     connection.ontrack = ({ track }) => {
-      peer.stream.addTrack(track);
-
       track.onunmute = () => {
-        peer.receiving = true;
+        peer.stream.addTrack(track);
         if (peers.get(peerId) === peer) publishStreams();
       };
     };
@@ -219,12 +246,38 @@ export function createCall(socket, { onLocalStream, onRemoteStreams }) {
   const stopLocalStream = (stream) =>
     stream?.getTracks().forEach((track) => track.stop());
 
-  const requestLocalStream = async () => {
+  // Asking for both at once takes a single prompt, but gives neither when one is
+  // missing, blocked or in use by another program.
+  const openDevices = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      return await navigator.mediaDevices.getUserMedia({
         video: true,
         audio: true,
       });
+    } catch (error) {
+      const tracks = [];
+
+      for (const device of await devicesToRetry(error)) {
+        if (!inRoom) break;
+
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            [device]: true,
+          });
+          tracks.push(...stream.getTracks());
+        } catch (deviceError) {
+          console.warn(`No ${device} for calls:`, deviceError);
+        }
+      }
+
+      if (!tracks.length) throw error;
+      return new MediaStream(tracks);
+    }
+  };
+
+  const requestLocalStream = async () => {
+    try {
+      const stream = await openDevices();
 
       // The room may have been left while the permission prompt was open.
       if (!inRoom) {
@@ -244,7 +297,7 @@ export function createCall(socket, { onLocalStream, onRemoteStreams }) {
       await Promise.all([...peers.values()].map(attachLocalTracks));
     } catch (error) {
       // Media is optional: the room works without it.
-      console.warn("Camera or microphone unavailable:", error);
+      console.warn("Camera and microphone unavailable:", error);
     } finally {
       mediaRequest = null;
     }
